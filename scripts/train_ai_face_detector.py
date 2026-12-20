@@ -248,7 +248,7 @@ def features(work: Path):
         return
     from transformers import CLIPVisionModel
 
-    encoder = CLIPVisionModel.from_pretrained(CLIP_MODEL_ID, torch_dtype=DTYPE).to(DEVICE).eval()
+    encoder = CLIPVisionModel.from_pretrained(CLIP_MODEL_ID, dtype=DTYPE).to(DEVICE).eval()
     rng = np.random.default_rng(1)
     feats, meta = [], []
 

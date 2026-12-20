@@ -114,7 +114,7 @@ class AIFaceDetector:
         self.head.to(device).eval()
 
         dtype = torch.float16 if device.type == "cuda" else torch.float32
-        self.encoder = CLIPVisionModel.from_pretrained(ckpt.get("clip_model", CLIP_MODEL_ID), torch_dtype=dtype)
+        self.encoder = CLIPVisionModel.from_pretrained(ckpt.get("clip_model", CLIP_MODEL_ID), dtype=dtype)
         if "encoder_norms" in ckpt:  # LayerNorms tuned by scripts/finetune_ai_face_detector.py
             unexpected = self.encoder.load_state_dict(ckpt["encoder_norms"], strict=False).unexpected_keys
             if unexpected:
