@@ -24,6 +24,4 @@ curl.exe -X POST http://localhost:8000/api/v1/analyze -F "video=@video.mp4"
 
 Tests: `uv run pytest tests/ -q`
 
-## License
 
-Apache-2.0 (see [LICENSE](LICENSE)). Based on the VeridisQuo deepfake detector.
