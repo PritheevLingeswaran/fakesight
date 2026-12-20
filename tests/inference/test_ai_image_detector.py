@@ -75,3 +75,54 @@ def test_training_script_end_to_end(tmp_path, monkeypatch):
     out = TinyEncoder()(bright).hidden_states
     feats = torch.cat([out[i][:, 0] for i in ckpt["layers"]], dim=1)
     assert torch.sigmoid(head(feats)).item() > ckpt["threshold"]
+
+
+def test_finetune_script_end_to_end(tmp_path, monkeypatch):
+    """Fine-tune stage on a tiny random CLIP: trains, checkpoints, resumes, and its output
+    loads in AIFaceDetector."""
+    from transformers import CLIPVisionConfig, CLIPVisionModel
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import train_ai_face_detector as T
+    import finetune_ai_face_detector as F
+
+    torch.manual_seed(0)
+    tiny = CLIPVisionModel(CLIPVisionConfig(hidden_size=32, intermediate_size=64, num_hidden_layers=2,
+                                            num_attention_heads=2, image_size=224, patch_size=32))
+    monkeypatch.setattr(CLIPVisionModel, "from_pretrained",
+                        lambda *a, **k: _copy(tiny))
+    monkeypatch.setattr(T, "SOURCES", [
+        ("fake_src", T.FAKE, "train", None, None, 0),
+        ("real_src", T.REAL, "train", None, None, 0),
+        ("heldout_fake", T.FAKE, "heldout", None, None, 0),
+    ])
+    rng = np.random.default_rng(0)
+    (tmp_path / "crops").mkdir()
+    for name, base, n in [("fake_src", 200, 120), ("real_src", 50, 120), ("heldout_fake", 210, 20)]:
+        crops = np.clip(rng.normal(base, 15, (n, FACE_SIZE, FACE_SIZE, 3)), 0, 255).astype(np.uint8)
+        np.savez(tmp_path / "crops" / f"{name}.npz", crops=crops, groups=np.array([f"{name}{i}" for i in range(n)]))
+    head = AIFaceHead(64, 0)
+    torch.save({"state_dict": head.state_dict(), "in_dim": 64, "hidden": 0, "layers": [1, 2], "threshold": 0.5,
+                "clip_model": "tiny", "face_size": FACE_SIZE}, tmp_path / "head.pt")
+
+    ckpt_dir = tmp_path / "drive"
+    argv = ["x", "--work", str(tmp_path), "--ckpt-dir", str(ckpt_dir), "--hours", "0.003",
+            "--batch", "16", "--workers", "0", "--save-minutes", "0"]
+    monkeypatch.setattr(sys, "argv", argv)
+    F.main()
+    first = torch.load(ckpt_dir / "last.pt", weights_only=False)["state"]
+    assert first["step"] > 0 and len(first["history"]) >= 2
+    F.main()  # budget already used: resumes, evaluates once more, stops
+    assert torch.load(ckpt_dir / "last.pt", weights_only=False)["state"]["step"] == first["step"]
+
+    ft = torch.load(ckpt_dir / "head_ft.pt", weights_only=False)
+    assert ft["encoder_norms"] and set(ft) >= {"state_dict", "threshold", "layers", "in_dim"}
+    from inference.ai_image_detector import AIFaceDetector
+    detector = AIFaceDetector(ckpt_dir / "head_ft.pt", torch.device("cpu"))
+    probs = detector.predict(np.full((300, 300, 3), 200, np.uint8), [[10, 10, 200, 200]])
+    assert probs.shape == (1,) and 0 <= probs[0] <= 1
+
+
+def _copy(model):
+    import copy
+    return copy.deepcopy(model)

@@ -389,6 +389,7 @@ def train_and_report(work: Path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--work", type=Path, default=Path("/content/aiface"))
+    ap.add_argument("--collect-only", action="store_true", help="only download and crop the faces")
     args = ap.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
     if DEVICE == "cpu":
@@ -400,6 +401,8 @@ def main():
     detector = FaceDetector(str(FACE_DETECTION_MODEL_PATH), device=DEVICE)
     collect(args.work, detector)
     del detector
+    if args.collect_only:
+        return
     features(args.work)
     train_and_report(args.work)
 
