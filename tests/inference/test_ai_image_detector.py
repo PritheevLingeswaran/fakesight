@@ -116,6 +116,8 @@ def test_finetune_script_end_to_end(tmp_path, monkeypatch):
     assert torch.load(ckpt_dir / "last.pt", weights_only=False)["state"]["step"] == first["step"]
 
     ft = torch.load(ckpt_dir / "head_ft.pt", weights_only=False)
+    assert ft["metrics"]["test_clean"]["n"] > 0 and "heldout_fake" in ft["metrics"]["per_source"]
+    assert (ckpt_dir / "metrics_ft.json").exists()
     assert ft["encoder_norms"] and set(ft) >= {"state_dict", "threshold", "layers", "in_dim"}
     from inference.ai_image_detector import AIFaceDetector
     detector = AIFaceDetector(ckpt_dir / "head_ft.pt", torch.device("cpu"))

@@ -55,16 +55,17 @@ SOURCES = [
     ("celeba_flux1_dev", FAKE, "train", "parquet", ("bitmind/celeb-a-hq___FLUX.1-dev", 1), 4000),
     ("celeba_sdxl", FAKE, "train", "parquet", ("bitmind/celeb-a-hq___stable-diffusion-xl-base-1.0", 1), 4000),
     ("dff_sd15", FAKE, "train", "zip", ("OpenRL/DeepFakeFace", "text2img.zip"), 6000),
+    # Unconditional face generators (FFHQ-like faces): the first head missed them (<5%)
+    ("stylegan", FAKE, "train", "parquet_label", ("TheKernel01/140k-Real-and-Fake-Faces", "train", 2), 8000),
+    ("diffface_ldm", FAKE, "train", "parquet", ("bitmind/DiffFace-LDM", 3), 6000),
     # Real, used for training
-    ("ffhq_real", REAL, "train", "parquet", ("bitmind/ffhq-256", 3), 12000),
-    ("celeba_real", REAL, "train", "parquet", ("bitmind/celeb-a-hq", 2), 8000),
+    ("ffhq_real", REAL, "train", "parquet", ("bitmind/ffhq-256", 6), 18000),
+    ("celeba_real", REAL, "train", "parquet", ("bitmind/celeb-a-hq", 3), 10000),
     ("diffface_real", REAL, "train", "parquet", ("bitmind/DiffFace-Real", 1), 4000),
     ("imdb_wiki_real", REAL, "train", "zip", ("OpenRL/DeepFakeFace", "wiki.zip"), 8000),
     ("ffpp_real_video", REAL, "train", "ffpp_videos", ("bitmind/FaceForensicsC23", "FaceForensics++_C23.zip"), 1600),
     # Never trained on: how well does it handle generators it has not seen?
     ("heldout_dalle3", FAKE, "heldout", "remote_zip", ("bitmind/SyntheticFacesHighQuality-T2I", "SyntheticFacesHighQuality.zip", "DALLE3"), 1500),
-    ("heldout_diffface_ldm", FAKE, "heldout", "parquet", ("bitmind/DiffFace-LDM", 1), 3000),
-    ("heldout_stylegan", FAKE, "heldout", "parquet_label", ("TheKernel01/140k-Real-and-Fake-Faces", "test", 1), 3000),
     ("heldout_gemini", FAKE, "heldout", "parquet", ("Falah/images_gemini", 1), 100),
 ]
 

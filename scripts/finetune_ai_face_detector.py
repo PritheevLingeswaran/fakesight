@@ -197,6 +197,32 @@ def main():
                          "threshold": threshold, "metrics": {"finetune": rec}}, args.ckpt_dir / "head_ft.pt")
             log(f"new best: saved {args.ckpt_dir / 'head_ft.pt'}")
 
+    def final_report():
+        """Score the best checkpoint on the test split and the held-out generators, like train_ai_face_detector."""
+        ft_path = args.ckpt_dir / "head_ft.pt"
+        best = torch.load(ft_path, map_location="cpu", weights_only=False)
+        encoder.load_state_dict(best["encoder_norms"], strict=False)
+        head.load_state_dict(best["state_dict"])
+        thr = best["threshold"]
+        mask = np.isin(splits, ["test", "heldout"])
+        tab = table[mask]
+        y = torch.from_numpy(tab[:, 2]).to(DEVICE)
+        te = torch.from_numpy(splits[mask] == "test").to(DEVICE)
+        metrics = {"head": "finetuned_layernorms", "threshold": thr, "history": state["history"], "per_source": {}}
+        for view, jpeg in (("clean", None), ("jpeg75", 75)):
+            p = scores(encoder, head, layers, Faces(arrays, tab, jpeg=jpeg), args.batch)
+            metrics[f"test_{view}"] = {"balanced_accuracy": T.balanced_acc(p[te], y[te], thr),
+                                       "accuracy": float(((p[te] >= thr).long() == y[te]).float().mean()),
+                                       "auc": T.auc(p[te], y[te]), "n": int(te.sum())}
+            for s in np.unique(tab[:, 0]):
+                m = torch.from_numpy(tab[:, 0] == s).to(DEVICE)
+                metrics["per_source"].setdefault(T.SOURCES[s][0], {})[view] = {
+                    "accuracy": float(((p[m] >= thr).long() == y[m]).float().mean()), "n": int(m.sum())}
+        best["metrics"] = metrics
+        atomic_save(best, ft_path)
+        (args.ckpt_dir / "metrics_ft.json").write_text(json.dumps(metrics, indent=1))
+        log(f"final report: {json.dumps({k: v for k, v in metrics.items() if k != 'history'})}")
+
     if state["step"] == 0:
         evaluate()  # the baseline's own score, for comparison
     budget = args.hours * 3600
@@ -238,6 +264,7 @@ def main():
     evaluate()
     save_last()
     log("time budget used up")
+    final_report()
 
 
 if __name__ == "__main__":
