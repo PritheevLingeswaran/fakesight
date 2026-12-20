@@ -18,6 +18,7 @@ import argparse
 import hashlib
 import json
 import sys
+import threading
 import time
 import urllib.request
 import zipfile
@@ -27,6 +28,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 import polars as pl
+import requests
 import torch
 import torch.nn as nn
 from huggingface_hub import HfApi, hf_hub_download, hf_hub_url
@@ -47,7 +49,7 @@ REAL, FAKE = 0, 1
 # name, label, role ("train" = split 80/10/10, "heldout" = test only), kind, args, max faces
 SOURCES = [
     # AI-generated, used for training
-    ("sfhq_t2i_flux_sdxl_dalle3", FAKE, "train", "remote_zip", ("bitmind/SyntheticFacesHighQuality-T2I", "SyntheticFacesHighQuality.zip"), 9000),
+    ("sfhq_t2i_flux_sdxl", FAKE, "train", "remote_zip", ("bitmind/SyntheticFacesHighQuality-T2I", "SyntheticFacesHighQuality.zip", "!DALLE3"), 9000),
     ("ffhq_flux1_dev", FAKE, "train", "parquet", ("bitmind/ffhq-256___FLUX.1-dev", 2), 6000),
     ("ffhq_sdxl", FAKE, "train", "parquet", ("bitmind/ffhq-256___stable-diffusion-xl-base-1.0", 2), 6000),
     ("celeba_flux1_dev", FAKE, "train", "parquet", ("bitmind/celeb-a-hq___FLUX.1-dev", 1), 4000),
@@ -60,6 +62,7 @@ SOURCES = [
     ("imdb_wiki_real", REAL, "train", "zip", ("OpenRL/DeepFakeFace", "wiki.zip"), 8000),
     ("ffpp_real_video", REAL, "train", "ffpp_videos", ("bitmind/FaceForensicsC23", "FaceForensics++_C23.zip"), 1600),
     # Never trained on: how well does it handle generators it has not seen?
+    ("heldout_dalle3", FAKE, "heldout", "remote_zip", ("bitmind/SyntheticFacesHighQuality-T2I", "SyntheticFacesHighQuality.zip", "DALLE3"), 1500),
     ("heldout_diffface_ldm", FAKE, "heldout", "parquet", ("bitmind/DiffFace-LDM", 1), 3000),
     ("heldout_stylegan", FAKE, "heldout", "parquet_label", ("TheKernel01/140k-Real-and-Fake-Faces", "test", 1), 3000),
     ("heldout_gemini", FAKE, "heldout", "parquet", ("Falah/images_gemini", 1), 100),
@@ -91,48 +94,67 @@ def iter_parquet(repo, n_shards, label_filter=None, split_prefix="train"):
             yield f"{f}:{i}", b
 
 
-def iter_zip(repo, filename, limit, rng):
+def keep_names(names, name_filter):
+    """Image names containing name_filter, or not containing it when it starts with "!"."""
+    neg, key = name_filter.startswith("!"), name_filter.lstrip("!")
+    return [n for n in names if n.lower().endswith((".jpg", ".jpeg", ".png", ".webp")) and (key in n) != neg]
+
+
+def iter_zip(repo, filename, limit, rng, name_filter=""):
     path = hf_hub_download(repo, filename, repo_type="dataset")
     with zipfile.ZipFile(path) as zf:
-        names = [n for n in zf.namelist() if n.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))]
+        names = keep_names(zf.namelist(), name_filter)
         log(f"  {filename}: {len(names)} images, e.g. {names[:3]}")
         for n in rng.permutation(names)[: limit * 2]:
             yield n, zf.read(n)
 
 
-def iter_remote_zip(repo, filename, limit, rng):
+def cdn_url(repo, filename):
+    """Resolve the Hub URL once to its storage URL: the Hub rate-limits per request (HTTP 429),
+    the storage URL does not. It is signed and expires, so callers re-resolve on errors."""
+    with requests.get(hf_hub_url(repo, filename, repo_type="dataset"), headers={"Range": "bytes=0-0"},
+                      stream=True, timeout=60) as r:
+        r.raise_for_status()
+        return r.url
+
+
+def iter_remote_zip(repo, filename, name_filter, limit, rng):
     """Read only the needed members of a huge zip with HTTP range requests."""
     from remotezip import RemoteZip
 
-    url = hf_hub_url(repo, filename, repo_type="dataset")
-    with RemoteZip(url) as rz:
-        names = [n for n in rz.namelist() if n.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))]
-    log(f"  {filename}: {len(names)} images, e.g. {names[:3]}")
-    picked = list(rng.permutation(names)[: int(limit * 1.3)])
-    chunks = [picked[i::8] for i in range(8)]
+    with RemoteZip(cdn_url(repo, filename)) as rz:
+        names = keep_names(rz.namelist(), name_filter)
+    log(f"  {filename} [{name_filter}]: {len(names)} images, e.g. {names[:3]}")
+    local = threading.local()
 
-    def fetch(chunk):
-        out = []
-        with RemoteZip(url) as rz:
-            for n in chunk:
-                try:
-                    out.append((n, rz.read(n)))
-                except Exception as e:  # one bad member should not stop the run
+    def read(n):
+        for attempt in range(5):
+            try:
+                if getattr(local, "rz", None) is None:
+                    local.rz = RemoteZip(cdn_url(repo, filename))
+                return n, local.rz.read(n)
+            except Exception as e:  # expired URL or network hiccup: reopen and retry
+                local.rz = None
+                if attempt == 4:
                     log(f"  skip {n}: {e}")
-        return out
+                time.sleep(2 ** attempt)
+        return n, None
 
-    with ThreadPoolExecutor(8) as pool:
-        for part in pool.map(fetch, chunks):
-            yield from part
+    pool = ThreadPoolExecutor(8)
+    try:
+        for n, data in pool.map(read, list(rng.permutation(names)[: int(limit * 1.3)])):
+            if data is not None:
+                yield n, data
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
 
 
 def iter_ffpp_real_frames(repo, filename, limit, rng, frames_per_video=8):
     """Frames of the real (unmanipulated) FaceForensics++ videos; group = video."""
     from remotezip import RemoteZip
 
-    url = hf_hub_url(repo, filename, repo_type="dataset")
     tmp = Path("/tmp/ffpp_video.mp4")
-    with RemoteZip(url) as rz:
+    with RemoteZip(cdn_url(repo, filename)) as rz:
         videos = [n for n in rz.namelist()
                   if n.lower().endswith(".mp4") and ("/real/" in n.lower() or "original" in n.lower())]
         log(f"  {filename}: {len(videos)} real videos, e.g. {videos[:2]}")
@@ -168,7 +190,7 @@ def iter_source(kind, args, limit, rng):
         it = iter_zip(*args, limit, rng)
     elif kind == "remote_zip":
         it = _with_fallback(lambda: iter_remote_zip(*args, limit, rng),
-                            lambda: iter_zip(args[0], "small-sample.zip", limit, rng))
+                            lambda: iter_zip(args[0], "small-sample.zip", limit, rng, args[2]))
     elif kind == "ffpp_videos":
         yield from _with_fallback(lambda: iter_ffpp_real_frames(*args, limit, rng), lambda: iter([]))
         return
@@ -204,7 +226,10 @@ def collect(work: Path, detector: FaceDetector):
         for item in iter_source(kind, args, limit, rng):
             batch.append(item)
             if len(batch) == 32:
+                before = len(crops)
                 flush()
+                if len(crops) // 1000 > before // 1000:
+                    log(f"  {name}: {len(crops)} faces so far")
                 if len(crops) >= limit:
                     break
         if batch:
