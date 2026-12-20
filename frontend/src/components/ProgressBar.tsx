@@ -4,9 +4,10 @@ import { Loader2 } from 'lucide-react';
 interface ProgressBarProps {
   progress: number;
   status: 'uploading' | 'processing';
+  kind?: 'video' | 'photo';
 }
 
-export const ProgressBar = ({ progress, status }: ProgressBarProps) => {
+export const ProgressBar = ({ progress, status, kind = 'video' }: ProgressBarProps) => {
   return (
     <motion.div
       className="progress-container"
@@ -17,7 +18,7 @@ export const ProgressBar = ({ progress, status }: ProgressBarProps) => {
       <div className="progress-header">
         <Loader2 className="spinning" size={24} />
         <span>
-          {status === 'uploading' ? 'Uploading video...' : 'Analyzing video...'}
+          {status === 'uploading' ? `Uploading ${kind}...` : `Analyzing ${kind}...`}
         </span>
       </div>
 
@@ -31,7 +32,9 @@ export const ProgressBar = ({ progress, status }: ProgressBarProps) => {
       </div>
 
       <span className="progress-text">
-        {status === 'uploading' ? `${progress}%` : 'This may take a few minutes...'}
+        {status === 'uploading'
+          ? `${progress}%`
+          : kind === 'photo' ? 'This usually takes a few seconds...' : 'This may take a few minutes...'}
       </span>
     </motion.div>
   );

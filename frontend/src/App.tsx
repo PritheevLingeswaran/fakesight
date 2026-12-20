@@ -147,6 +147,7 @@ function App() {
                 <ProgressBar
                   progress={progress}
                   status={state as 'uploading' | 'processing'}
+                  kind={isImage ? 'photo' : 'video'}
                 />
               )}
 
