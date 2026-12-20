@@ -15,6 +15,8 @@ from typing import Optional
 import cv2
 import numpy as np
 
+from config import AI_FACE_DETECTOR_PATH
+from inference.ai_image_detector import AIFaceDetector
 from inference.inference_engine import InferenceEngine
 from utils.config_dataclasses import InferenceConfig
 from utils.config_services import ConfigService
@@ -44,6 +46,8 @@ class InferenceService:
         self.settings = settings
         self._engine: Optional[InferenceEngine] = None
         self._config: Optional[InferenceConfig] = None
+        self._ai_detector: Optional[AIFaceDetector] = None
+        self._ai_detector_tried = False
 
     def _load_config(self) -> InferenceConfig:
         """Load inference configuration from file or use defaults.
@@ -75,6 +79,17 @@ class InferenceService:
         if self._engine is None:
             self.initialize()
         return self._engine
+
+    @property
+    def ai_detector(self) -> Optional[AIFaceDetector]:
+        """AI-generated face detector, loaded on first photo; None when its weights are not installed."""
+        if not self._ai_detector_tried:
+            self._ai_detector_tried = True
+            if AI_FACE_DETECTOR_PATH.exists():
+                self._ai_detector = AIFaceDetector(AI_FACE_DETECTOR_PATH, self.engine.device)
+            else:
+                self.logger.warning(f"{AI_FACE_DETECTOR_PATH} not found: photos are checked for face swaps only")
+        return self._ai_detector
 
     @property
     def is_ready(self) -> bool:
@@ -189,16 +204,31 @@ class InferenceService:
             gradcam_alpha=self.settings.gradcam_alpha
         )
 
-        faces = [
-            FaceAnalysis(
-                label=face.result.prediction.lower(),
-                confidence=face.result.confidence,
+        ai = self.ai_detector
+        ai_probs = ai.predict(image, [f.bbox for f in result.faces]) if ai else [None] * len(result.faces)
+
+        faces = []
+        for face, ai_prob in zip(result.faces, ai_probs):
+            swap_fake = face.result.prediction == "FAKE"
+            ai_fake = None if ai_prob is None else bool(ai_prob >= ai.threshold)
+            if swap_fake:
+                confidence = face.result.confidence
+            elif ai_fake:
+                confidence = float(ai_prob)
+            elif ai_prob is not None:
+                confidence = min(face.result.confidence, 1.0 - float(ai_prob))  # real only if both models agree
+            else:
+                confidence = face.result.confidence
+            faces.append(FaceAnalysis(
+                label="fake" if swap_fake or ai_fake else "real",
+                confidence=confidence,
                 probabilities=face.result.probabilities,
+                face_swap_label=face.result.prediction.lower(),
+                ai_generated_probability=None if ai_prob is None else float(ai_prob),
+                ai_generated=ai_fake,
                 bbox=BoundingBox(x=face.bbox[0], y=face.bbox[1], width=face.bbox[2], height=face.bbox[3]),
                 heatmap_png_base64=self._to_png_base64(face.heatmap_overlay),
-            )
-            for face in result.faces
-        ]
+            ))
 
         height, width = image.shape[:2]
         response = ImageAnalysisResponse(

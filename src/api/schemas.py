@@ -126,9 +126,14 @@ class BoundingBox(BaseModel):
 class FaceAnalysis(BaseModel):
     """Result for one face in a photo."""
 
-    label: Literal["real", "fake"] = Field(description="Prediction for this face")
+    label: Literal["real", "fake"] = Field(description="Overall verdict: fake if face-swapped or AI-generated")
     confidence: float = Field(ge=0.0, le=1.0, description="Confidence in the label (0-1)")
-    probabilities: dict[str, float] = Field(description="Probability for each class (REAL, FAKE)")
+    probabilities: dict[str, float] = Field(description="Face-swap model probability for each class (REAL, FAKE)")
+    face_swap_label: Literal["real", "fake"] = Field(description="Verdict of the face-swap (deepfake) model alone")
+    ai_generated_probability: Optional[float] = Field(
+        default=None, ge=0.0, le=1.0,
+        description="Probability the face is fully AI-generated (FLUX, SDXL, DALL-E, Gemini...); null if that model is not installed")
+    ai_generated: Optional[bool] = Field(default=None, description="ai_generated_probability is above the model's threshold")
     bbox: BoundingBox = Field(description="Face location in the photo")
     heatmap_png_base64: str = Field(description="GradCAM overlay of this face crop, base64 PNG")
 

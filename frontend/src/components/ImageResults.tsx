@@ -105,6 +105,11 @@ export const ImageResults = ({ file, result, onReset }: ImageResultsProps) => {
                   />
                 </div>
                 <span className="face-confidence">{percent.toFixed(1)}% confidence</span>
+                <span className="face-confidence">
+                  Face swap: {face.face_swap_label === 'fake' ? 'detected' : 'not detected'}
+                  {face.ai_generated_probability !== null &&
+                    ` · AI-generated: ${face.ai_generated ? 'likely' : 'unlikely'} (${(face.ai_generated_probability * 100).toFixed(1)}%)`}
+                </span>
               </div>
             </div>
           );

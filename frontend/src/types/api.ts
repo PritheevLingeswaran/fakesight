@@ -61,6 +61,10 @@ export interface FaceAnalysis {
   label: 'real' | 'fake';
   confidence: number;
   probabilities: Record<string, number>;
+  face_swap_label: 'real' | 'fake';
+  /** null when the AI-generated face model is not installed on the server */
+  ai_generated_probability: number | null;
+  ai_generated: boolean | null;
   bbox: BoundingBox;
   heatmap_png_base64: string;
 }

@@ -37,6 +37,9 @@ FACE_DETECTION_HF_URL: str = f"https://huggingface.co/{FACE_DETECTION_HF_REPO_ID
 DEEPFAKE_DETECTION_MODEL_DIR: Path = PROJECT_ROOT / "models" / "deepfake_detection"
 DEEPFAKE_DETECTION_MODEL_PATH: Path = DEEPFAKE_DETECTION_MODEL_DIR / "veridisquo_25M.pth"
 
+# AI-generated face detector head (scripts/train_ai_face_detector.py); photos only, optional
+AI_FACE_DETECTOR_PATH: Path = PROJECT_ROOT / "models" / "ai_face_detector" / "head.pt"
+
 # Preprocessed dataset folders (balanced and split)
 PREPROCESSED_DATASET_DIR: Path = PROJECT_ROOT / "data"
 

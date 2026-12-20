@@ -109,6 +109,43 @@ class TestPredictImageFaces:
             assert_png_base64(face["heatmap_png_base64"])
 
 
+class TestAIGeneratedVerdict:
+    """The AI-generated face detector can turn a face-swap "real" into an overall "fake"."""
+
+    class StubDetector:
+        threshold = 0.5
+
+        def __init__(self, prob):
+            self.prob = prob
+
+        def predict(self, image, bboxes):
+            return np.full(len(bboxes), self.prob, dtype=np.float32)
+
+    @pytest.fixture
+    def with_ai_prob(self, client):
+        service = client.app.state.inference_service
+        saved = service._ai_detector, service._ai_detector_tried
+
+        def use(prob):
+            service._ai_detector, service._ai_detector_tried = self.StubDetector(prob), True
+        yield use
+        service._ai_detector, service._ai_detector_tried = saved
+
+    def test_ai_generated_face_is_fake(self, client, with_ai_prob):
+        with_ai_prob(0.93)
+        face = post_image(client, "real.jpg", encode(first_frame(REAL_VIDEO), ".jpg")).json()["faces"][0]
+        assert face["face_swap_label"] == "real"
+        assert face["ai_generated"] is True
+        assert (face["label"], face["confidence"]) == ("fake", pytest.approx(0.93))
+
+    def test_real_needs_both_models_to_agree(self, client, with_ai_prob):
+        with_ai_prob(0.2)
+        face = post_image(client, "real.jpg", encode(first_frame(REAL_VIDEO), ".jpg")).json()["faces"][0]
+        assert face["label"] == "real" and face["ai_generated"] is False
+        assert face["ai_generated_probability"] == pytest.approx(0.2)
+        assert face["confidence"] <= 0.8 + 1e-6
+
+
 class TestPredictImageErrors:
     """Inputs that must be rejected with a clear message."""
 
