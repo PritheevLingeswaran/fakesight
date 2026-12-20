@@ -1,173 +1,74 @@
 {
- "head": "mlp_all_layers",
- "threshold": 0.38999998569488525,
- "val_balanced_accuracy": {
-  "linear_last_layer": 0.9734712839126587,
-  "linear_all_layers": 0.9955863952636719,
-  "mlp_all_layers": 0.99866783618927
+ "model": "CLIP ViT-L/14 with tuned LayerNorms + MLP head (scripts/finetune_ai_face_detector.py), checkpoint at step 2012 (0.5 h on a T4)",
+ "threshold": 0.24,
+ "validation": {
+  "balanced_accuracy": 0.9987,
+  "n": 8881,
+  "note": "faces from every training source, split by image group; used to pick the checkpoint and threshold"
  },
- "per_source": {
-  "celeba_flux1_dev": {
-   "clean": {
-    "accuracy": 1.0,
-    "n": 381
-   },
-   "jpeg75": {
-    "accuracy": 0.9842519760131836,
-    "n": 381
-   }
+ "never_seen_generators": {
+  "dalle3": {
+   "accuracy": 0.9928,
+   "n": 1113
   },
-  "celeba_real": {
-   "clean": {
-    "accuracy": 1.0,
-    "n": 818
-   },
-   "jpeg75": {
-    "accuracy": 0.9987775683403015,
-    "n": 818
-   }
-  },
-  "celeba_sdxl": {
-   "clean": {
-    "accuracy": 1.0,
-    "n": 379
-   },
-   "jpeg75": {
-    "accuracy": 1.0,
-    "n": 379
-   }
-  },
-  "dff_sd15": {
-   "clean": {
-    "accuracy": 0.9886363744735718,
-    "n": 616
-   },
-   "jpeg75": {
-    "accuracy": 0.9772727489471436,
-    "n": 616
-   }
-  },
-  "diffface_real": {
-   "clean": {
-    "accuracy": 1.0,
-    "n": 349
-   },
-   "jpeg75": {
-    "accuracy": 0.9971346855163574,
-    "n": 349
-   }
-  },
-  "ffhq_flux1_dev": {
-   "clean": {
-    "accuracy": 1.0,
-    "n": 558
-   },
-   "jpeg75": {
-    "accuracy": 0.9964157938957214,
-    "n": 558
-   }
-  },
-  "ffhq_real": {
-   "clean": {
-    "accuracy": 0.9992044568061829,
-    "n": 1257
-   },
-   "jpeg75": {
-    "accuracy": 0.9960222840309143,
-    "n": 1257
-   }
-  },
-  "ffhq_sdxl": {
-   "clean": {
-    "accuracy": 0.9982934594154358,
-    "n": 586
-   },
-   "jpeg75": {
-    "accuracy": 0.9999999403953552,
-    "n": 586
-   }
-  },
-  "ffpp_real_video": {
-   "clean": {
-    "accuracy": 1.0,
-    "n": 208
-   },
-   "jpeg75": {
-    "accuracy": 1.0,
-    "n": 208
-   }
-  },
-  "heldout_dalle3": {
-   "clean": {
-    "accuracy": 0.9802336096763611,
-    "n": 1113
-   },
-   "jpeg75": {
-    "accuracy": 0.9811320900917053,
-    "n": 1113
-   }
-  },
-  "heldout_diffface_ldm": {
-   "clean": {
-    "accuracy": 0.05166666582226753,
-    "n": 3000
-   },
-   "jpeg75": {
-    "accuracy": 0.0279999990016222,
-    "n": 3000
-   }
-  },
-  "heldout_gemini": {
-   "clean": {
-    "accuracy": 0.8333333730697632,
-    "n": 6
-   },
-   "jpeg75": {
-    "accuracy": 0.8333333730697632,
-    "n": 6
-   }
-  },
-  "heldout_stylegan": {
-   "clean": {
-    "accuracy": 0.00699999975040555,
-    "n": 3000
-   },
-   "jpeg75": {
-    "accuracy": 0.01133333332836628,
-    "n": 3000
-   }
-  },
-  "imdb_wiki_real": {
-   "clean": {
-    "accuracy": 0.9925000071525574,
-    "n": 800
-   },
-   "jpeg75": {
-    "accuracy": 0.9899999499320984,
-    "n": 800
-   }
-  },
-  "sfhq_t2i_flux_sdxl": {
-   "clean": {
-    "accuracy": 1.0,
-    "n": 939
-   },
-   "jpeg75": {
-    "accuracy": 1.0,
-    "n": 939
-   }
+  "gemini": {
+   "accuracy": 0.8333,
+   "n": 6
   }
  },
- "test_clean": {
-  "balanced_accuracy": 0.9978237748146057,
-  "accuracy": 0.9978232383728027,
-  "auc": 0.9999597347819378,
-  "n": 6891
+ "unseen_dataset_shards_checked_on_cpu": {
+  "stylegan_test_fake": {
+   "accuracy": 1.0,
+   "n": 120
+  },
+  "diffface_ldm_fake": {
+   "accuracy": 0.992,
+   "n": 120
+  },
+  "ffhq_real": {
+   "accuracy": 1.0,
+   "n": 120
+  },
+  "celeba_hq_real": {
+   "accuracy": 1.0,
+   "n": 120
+  },
+  "baseline_for_comparison": {
+   "stylegan_test_fake": 0.017,
+   "diffface_ldm_fake": 0.117,
+   "ffhq_real": 1.0,
+   "celeba_hq_real": 1.0
+  }
  },
- "test_jpeg75": {
-  "balanced_accuracy": 0.9946345686912537,
-  "accuracy": 0.9946306943893433,
-  "auc": 0.9998033911737294,
-  "n": 6891
+ "baseline_frozen_clip_head": {
+  "test_clean": {
+   "balanced_accuracy": 0.9978237748146057,
+   "accuracy": 0.9978232383728027,
+   "auc": 0.9999597347819378,
+   "n": 6891
+  },
+  "test_jpeg75": {
+   "balanced_accuracy": 0.9946345686912537,
+   "accuracy": 0.9946306943893433,
+   "auc": 0.9998033911737294,
+   "n": 6891
+  },
+  "per_source": {
+   "celeba_flux1_dev": 1.0,
+   "celeba_real": 1.0,
+   "celeba_sdxl": 1.0,
+   "dff_sd15": 0.9886363744735718,
+   "diffface_real": 1.0,
+   "ffhq_flux1_dev": 1.0,
+   "ffhq_real": 0.9992044568061829,
+   "ffhq_sdxl": 0.9982934594154358,
+   "ffpp_real_video": 1.0,
+   "heldout_dalle3": 0.9802336096763611,
+   "heldout_diffface_ldm": 0.05166666582226753,
+   "heldout_gemini": 0.8333333730697632,
+   "heldout_stylegan": 0.00699999975040555,
+   "imdb_wiki_real": 0.9925000071525574,
+   "sfhq_t2i_flux_sdxl": 1.0
+  }
  }
 }

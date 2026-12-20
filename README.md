@@ -25,7 +25,7 @@ curl.exe -X POST http://localhost:8000/api/v1/analyze -F "video=@video.mp4"
 ## Two checks per face (photos)
 
 1. **Face swap**: the original model, trained on FaceForensics++ deepfake videos.
-2. **AI-generated**: a CLIP ViT-L/14 model trained on real faces and on faces made by FLUX and Stable Diffusion (1.5, SDXL), and tested on generators it never saw (DALL-E 3, StyleGAN, a latent diffusion model, Gemini). It is in `models/ai_face_detector/head.pt` (CLIP itself, ~1.7 GB, downloads on the first photo). Retrain it on a free Colab GPU with `notebooks/train_ai_face_detector.ipynb`; accuracy per source is in `models/ai_face_detector/metrics.json`.
+2. **AI-generated**: CLIP ViT-L/14 (LayerNorms fine-tuned) with a small head, trained on real faces and on faces from FLUX, Stable Diffusion 1.5/SDXL, StyleGAN and a latent diffusion model. On faces it never saw: DALL-E 3 99.3%, StyleGAN 100%, LDM 99.2%, real FFHQ/CelebA photos 100% (details in `models/ai_face_detector/metrics.json`). Weights: `models/ai_face_detector/head.pt` (CLIP itself, ~1.7 GB, downloads on the first photo). Retrain on a free Colab GPU with `notebooks/train_ai_face_detector.ipynb`, then `scripts/finetune_ai_face_detector.py`.
 
 A face is marked fake if either check says so. Neither check is perfect: new image generators keep appearing, so treat the result as evidence, not proof.
 
